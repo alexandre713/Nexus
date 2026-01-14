@@ -10,11 +10,15 @@ const Login: React.FC = () => {
   const { addToast } = useToast();
   const navigate = useNavigate();
   
-  const [email, setEmail] = useState('admin@garca.sp.gov.br');
-  const [password, setPassword] = useState('demo123');
+  // Credenciais limpas conforme solicitado
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
+
+  // Detecta se estamos em ambiente de desenvolvimento
+  const isDevelopment = process.env.NODE_ENV === 'development';
 
   useEffect(() => {
     setMounted(true);
@@ -106,18 +110,20 @@ const Login: React.FC = () => {
                     <p className="text-slate-500 dark:text-slate-400 text-sm">Entre com suas credenciais ou use o acesso rápido.</p>
                  </div>
 
-                 {/* Botão de Acesso Rápido - Destaque Principal */}
-                 <button 
-                    onClick={handleDevLogin}
-                    className="w-full flex items-center justify-center gap-3 py-4 mb-8 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-lg shadow-sky-500/20 transition-all hover:-translate-y-0.5 active:scale-95 group"
-                 >
-                    <Zap size={20} className="fill-current text-sky-200 group-hover:animate-pulse" />
-                    Acesso Rápido (Demonstração)
-                 </button>
+                 {/* Botão de Acesso Rápido - Destaque em Desenvolvimento */}
+                 {(isDevelopment || !email) && (
+                   <button 
+                      onClick={handleDevLogin}
+                      className="w-full flex items-center justify-center gap-3 py-4 mb-8 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-lg shadow-sky-500/20 transition-all hover:-translate-y-0.5 active:scale-95 group"
+                   >
+                      <Zap size={20} className="fill-current text-sky-200 group-hover:animate-pulse" />
+                      Acesso Rápido (Demonstração)
+                   </button>
+                 )}
 
                  <div className="flex items-center gap-4 opacity-40 mb-8">
                     <div className="h-px flex-1 bg-slate-300 dark:bg-slate-800"></div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Ou login institucional</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Login Institucional</span>
                     <div className="h-px flex-1 bg-slate-300 dark:bg-slate-800"></div>
                  </div>
 

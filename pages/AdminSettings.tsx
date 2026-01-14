@@ -1,21 +1,21 @@
+
 import React, { useState, useEffect } from 'react';
-import { useAppContext } from '../context/AppContext';
+import { useAppContext, SystemSettings } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
-import { SystemSettings } from '../types';
-import { Settings, Save, Building2, UserCog, MapPin, Mail, Hash, Briefcase, Globe } from 'lucide-react';
+import { Settings, Save, Building2, UserCog, MapPin, Mail, Hash, Briefcase, Globe, Search, Loader2 } from 'lucide-react';
+import { formatCNPJ } from '../utils/formatters';
 
 const AdminSettings: React.FC = () => {
   const { systemSettings, updateSystemSettings } = useAppContext();
   const { addToast } = useToast();
+  const [isLoadingCnpj, setIsLoadingCnpj] = useState(false);
   
-  // Initialize safely
   const [formData, setFormData] = useState<SystemSettings>({
     municipio: { nome: '', cnpj: '', uf: '' },
     admin: { nome: '', cargo: '', email: '' }
   });
 
   useEffect(() => {
-    // Robust check: Ensure systemSettings and its children exist before setting state
     if (systemSettings && !Array.isArray(systemSettings)) {
         setFormData({
             municipio: systemSettings.municipio || { nome: '', cnpj: '', uf: '' },
@@ -24,12 +24,44 @@ const AdminSettings: React.FC = () => {
     }
   }, [systemSettings]);
 
+  const handleCnpjSearch = async () => {
+    const cnpj = formData.municipio?.cnpj?.replace(/[^\d]/g, '');
+    if (!cnpj || cnpj.length !== 14) {
+      addToast('Digite um CNPJ válido com 14 dígitos', 'warning');
+      return;
+    }
+
+    setIsLoadingCnpj(true);
+    try {
+      const response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      
+      setFormData(prev => ({
+        ...prev,
+        municipio: {
+          ...prev.municipio,
+          nome: data.razao_social,
+          cnpj: formatCNPJ(cnpj),
+          endereco: `${data.logradouro}, ${data.numero} - ${data.bairro}, ${data.municipio}/${data.uf}`,
+          uf: data.uf
+        }
+      }));
+      addToast('Dados do município localizados!', 'success');
+    } catch (error) {
+      addToast('Erro ao buscar CNPJ ou não encontrado', 'error');
+    } finally {
+      setIsLoadingCnpj(false);
+    }
+  };
+
   const handleSave = () => {
     if (!formData?.municipio?.nome || !formData?.municipio?.cnpj) {
         addToast('Preencha os dados obrigatórios do município.', 'warning');
         return;
     }
     updateSystemSettings(formData);
+    addToast('Configurações salvas com sucesso!', 'success');
   };
 
   const handleInputChange = (section: 'municipio' | 'admin', field: string, value: string) => {
@@ -50,19 +82,15 @@ const AdminSettings: React.FC = () => {
             <Settings className="text-sky-500" />
             Configurações do Sistema
           </h2>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Defina os parâmetros do Órgão Concessor e do Administrador.</p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Parâmetros do Órgão Concessor e do Administrador.</p>
         </div>
-        <button 
-          onClick={handleSave}
-          className="btn-primary"
-        >
+        <button onClick={handleSave} className="btn-primary">
           <Save size={20} />
           Salvar Alterações
         </button>
       </div>
 
       <div className="grid grid-cols-1 gap-8">
-        
         {/* Seção 1: Dados do Município */}
         <div className="card space-y-6 p-6">
            <div className="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-white/5">
@@ -70,39 +98,32 @@ const AdminSettings: React.FC = () => {
                  <Building2 size={24} />
               </div>
               <div>
-                 <h3 className="text-lg font-bold text-slate-800 dark:text-white">Dados do Município (Órgão Concessor)</h3>
-                 <p className="text-xs text-slate-500 dark:text-slate-400">Estas informações aparecerão nos cabeçalhos dos relatórios (RP-10).</p>
+                 <h3 className="text-lg font-bold text-slate-800 dark:text-white">Dados do Município</h3>
+                 <p className="text-xs text-slate-500 dark:text-slate-400">Informações para cabeçalhos de relatórios e prestação de contas.</p>
               </div>
            </div>
 
            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2 md:col-span-2">
-                 <label className="form-label">Nome Oficial (Prefeitura)</label>
+              <div className="space-y-2 md:col-span-1">
+                 <label className="form-label">CNPJ do Município</label>
                  <div className="relative group">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
-                      <Building2 className="text-slate-500 group-focus-within:text-emerald-500 transition-colors" size={20} />
+                      <Hash className="text-slate-500 group-focus-within:text-emerald-500 transition-colors" size={18} />
                     </div>
                     <input 
-                      className="input-field pl-12" 
-                      value={formData.municipio?.nome || ''} 
-                      onChange={e => handleInputChange('municipio', 'nome', e.target.value)}
-                      placeholder="Ex: Prefeitura Municipal de Garça"
-                    />
-                 </div>
-              </div>
-
-              <div className="space-y-2">
-                 <label className="form-label">CNPJ</label>
-                 <div className="relative group">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
-                      <Hash className="text-slate-500 group-focus-within:text-emerald-500 transition-colors" size={20} />
-                    </div>
-                    <input 
-                      className="input-field pl-12 font-mono" 
+                      className="input-field pl-11 pr-12 font-mono" 
                       value={formData.municipio?.cnpj || ''} 
                       onChange={e => handleInputChange('municipio', 'cnpj', e.target.value)}
                       placeholder="00.000.000/0000-00"
                     />
+                    <button 
+                      onClick={handleCnpjSearch}
+                      disabled={isLoadingCnpj}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-sky-500 hover:bg-sky-50 dark:hover:bg-sky-500/10 rounded-lg transition-colors"
+                      title="Buscar CNPJ"
+                    >
+                      {isLoadingCnpj ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
+                    </button>
                  </div>
               </div>
 
@@ -110,18 +131,33 @@ const AdminSettings: React.FC = () => {
                  <label className="form-label">Estado (UF)</label>
                  <div className="relative group">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
-                      <MapPin className="text-slate-500 group-focus-within:text-emerald-500 transition-colors" size={20} />
+                      <MapPin className="text-slate-500 group-focus-within:text-emerald-500 transition-colors" size={18} />
                     </div>
                     <select 
-                      className="input-field pl-12"
+                      className="input-field pl-11"
                       value={formData.municipio?.uf || ''}
                       onChange={e => handleInputChange('municipio', 'uf', e.target.value)}
                     >
                        <option value="">Selecione...</option>
-                       {['SP', 'RJ', 'MG', 'ES', 'PR', 'SC', 'RS', 'MS', 'MT', 'GO', 'DF', 'BA', 'PE', 'CE'].map(uf => (
+                       {['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'].map(uf => (
                           <option key={uf} value={uf}>{uf}</option>
                        ))}
                     </select>
+                 </div>
+              </div>
+
+              <div className="space-y-2 md:col-span-2">
+                 <label className="form-label">Nome Oficial (Prefeitura / Órgão)</label>
+                 <div className="relative group">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
+                      <Building2 className="text-slate-500 group-focus-within:text-emerald-500 transition-colors" size={18} />
+                    </div>
+                    <input 
+                      className="input-field pl-11" 
+                      value={formData.municipio?.nome || ''} 
+                      onChange={e => handleInputChange('municipio', 'nome', e.target.value)}
+                      placeholder="Ex: Prefeitura Municipal de Garça"
+                    />
                  </div>
               </div>
 
@@ -136,19 +172,18 @@ const AdminSettings: React.FC = () => {
               </div>
               
               <div className="space-y-2 md:col-span-2">
-                 <label className="form-label">URL do Brasão (Opcional)</label>
+                 <label className="form-label">URL do Brasão (Para Relatórios)</label>
                  <div className="relative group">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
-                      <Globe className="text-slate-500 group-focus-within:text-emerald-500 transition-colors" size={20} />
+                      <Globe className="text-slate-500 group-focus-within:text-emerald-500 transition-colors" size={18} />
                     </div>
                     <input 
-                      className="input-field pl-12" 
+                      className="input-field pl-11" 
                       value={formData.municipio?.brasaoUrl || ''} 
                       onChange={e => handleInputChange('municipio', 'brasaoUrl', e.target.value)}
-                      placeholder="https://..."
+                      placeholder="https://exemplo.com/brasao.png"
                     />
                  </div>
-                 <p className="text-[10px] text-slate-500 ml-1">Link direto para a imagem do logo para uso em relatórios.</p>
               </div>
            </div>
         </div>
@@ -160,8 +195,8 @@ const AdminSettings: React.FC = () => {
                  <UserCog size={24} />
               </div>
               <div>
-                 <h3 className="text-lg font-bold text-slate-800 dark:text-white">Administrador do Sistema</h3>
-                 <p className="text-xs text-slate-500 dark:text-slate-400">Dados do responsável pela gestão da plataforma.</p>
+                 <h3 className="text-lg font-bold text-slate-800 dark:text-white">Administrador Gestor</h3>
+                 <p className="text-xs text-slate-500 dark:text-slate-400">Responsável pela validação e fiscalização das parcerias.</p>
               </div>
            </div>
 
@@ -170,10 +205,10 @@ const AdminSettings: React.FC = () => {
                  <label className="form-label">Nome Completo</label>
                  <div className="relative group">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
-                      <UserCog className="text-slate-500 group-focus-within:text-sky-500 transition-colors" size={20} />
+                      <UserCog className="text-slate-500 group-focus-within:text-sky-500 transition-colors" size={18} />
                     </div>
                     <input 
-                      className="input-field pl-12" 
+                      className="input-field pl-11" 
                       value={formData.admin?.nome || ''} 
                       onChange={e => handleInputChange('admin', 'nome', e.target.value)}
                       placeholder="Nome do Gestor"
@@ -185,10 +220,10 @@ const AdminSettings: React.FC = () => {
                  <label className="form-label">Cargo / Função</label>
                  <div className="relative group">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
-                      <Briefcase className="text-slate-500 group-focus-within:text-sky-500 transition-colors" size={20} />
+                      <Briefcase className="text-slate-500 group-focus-within:text-sky-500 transition-colors" size={18} />
                     </div>
                     <input 
-                      className="input-field pl-12" 
+                      className="input-field pl-11" 
                       value={formData.admin?.cargo || ''} 
                       onChange={e => handleInputChange('admin', 'cargo', e.target.value)}
                       placeholder="Ex: Diretor de Parcerias"
@@ -210,10 +245,10 @@ const AdminSettings: React.FC = () => {
                  <label className="form-label">E-mail Institucional</label>
                  <div className="relative group">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
-                      <Mail className="text-slate-500 group-focus-within:text-sky-500 transition-colors" size={20} />
+                      <Mail className="text-slate-500 group-focus-within:text-sky-500 transition-colors" size={18} />
                     </div>
                     <input 
-                      className="input-field pl-12" 
+                      className="input-field pl-11" 
                       value={formData.admin?.email || ''} 
                       onChange={e => handleInputChange('admin', 'email', e.target.value)}
                       placeholder="gestor@municipio.sp.gov.br"
@@ -222,7 +257,6 @@ const AdminSettings: React.FC = () => {
               </div>
            </div>
         </div>
-
       </div>
     </div>
   );

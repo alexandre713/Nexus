@@ -1,17 +1,18 @@
 import React from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { AppProvider } from './context/AppContext';
+import { AppProvider, useAppContext } from './context/AppContext';
 import { ToastProvider } from './context/ToastContext';
 import ErrorBoundary from './components/ErrorBoundary';
+import { Loader2, Database } from 'lucide-react';
 
 // Components
 import Layout from './components/Layout';
-import PublicLayout from './components/PublicLayout'; // New Layout
+import PublicLayout from './components/PublicLayout'; 
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Settings from './pages/Settings';
-import AdminSettings from './pages/AdminSettings'; // New Page
+import AdminSettings from './pages/AdminSettings';
 import Transactions from './pages/Transactions';
 import GlosaAnalysis from './pages/GlosaAnalysis';
 import AdvancedReports from './pages/AdvancedReports';
@@ -33,38 +34,116 @@ const PrivateRoute: React.FC<PrivateRouteProps> = ({ children }) => {
   return isAuthenticated ? <>{children}</> : <Navigate to="/login" />;
 };
 
+/**
+ * AppContent handles the global "Restoring" state to prevent sub-components
+ * from crashing due to inconsistent data in memory before a full reload.
+ */
+const AppContent: React.FC = () => {
+  const { isRestoring } = useAppContext();
+
+  if (isRestoring) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-white p-6">
+        <div className="w-20 h-20 bg-sky-500/20 rounded-3xl flex items-center justify-center mb-8 animate-pulse border border-sky-500/30 shadow-2xl shadow-sky-500/20">
+          <Database className="text-sky-400" size={40} />
+        </div>
+        <div className="flex items-center gap-3 mb-4">
+          <Loader2 className="animate-spin text-sky-500" size={24} />
+          <h2 className="text-2xl font-bold tracking-tight">Restaurando Dados</h2>
+        </div>
+        <p className="text-slate-400 text-center max-w-xs animate-pulse">
+          Por favor, aguarde. Estamos reconfigurando seu ambiente de parcerias...
+        </p>
+        <div className="mt-12 w-full max-w-[200px] h-1 bg-white/5 rounded-full overflow-hidden">
+          <div className="h-full bg-sky-500 animate-[loading_2s_infinite]"></div>
+        </div>
+        <style>{`
+          @keyframes loading {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  return (
+    <HashRouter>
+      <Routes>
+        {/* Auth Routes */}
+        <Route path="/login" element={<Login />} />
+        
+        {/* Public Transparency Portal Routes (No Auth Required) */}
+        <Route path="/transparencia" element={<PublicLayout />}>
+          <Route index element={<TransparencyHome />} />
+          <Route path="termo/:id" element={<TransparencyProject />} />
+        </Route>
+
+        {/* Private Admin Routes */}
+        <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
+          <Route index element={
+            <ErrorBoundary variant="section" name="Dashboard">
+              <Dashboard />
+            </ErrorBoundary>
+          } />
+          <Route path="analise-osc" element={
+            <ErrorBoundary variant="section" name="Análise Estratégica">
+              <OscAnalytics />
+            </ErrorBoundary>
+          } />
+          <Route path="auditoria-ia" element={
+            <ErrorBoundary variant="section" name="Auditoria IA">
+              <AiAudit />
+            </ErrorBoundary>
+          } />
+          <Route path="dados-osc" element={
+            <ErrorBoundary variant="section" name="Configurações de OSC">
+              <Settings />
+            </ErrorBoundary>
+          } />
+          <Route path="movimentacao" element={
+            <ErrorBoundary variant="section" name="Lançamentos">
+              <Transactions />
+            </ErrorBoundary>
+          } />
+          <Route path="analise-glosa" element={
+            <ErrorBoundary variant="section" name="Gestão de Glosas">
+              <GlosaAnalysis />
+            </ErrorBoundary>
+          } />
+          <Route path="relatorios" element={
+            <ErrorBoundary variant="section" name="Relatórios">
+              <AdvancedReports />
+            </ErrorBoundary>
+          } />
+          <Route path="modelos" element={
+            <ErrorBoundary variant="section" name="Modelos de Importação">
+              <ImportModels />
+            </ErrorBoundary>
+          } />
+          <Route path="configuracoes" element={
+            <ErrorBoundary variant="section" name="Configurações do Sistema">
+              <AdminSettings />
+            </ErrorBoundary>
+          } />
+          <Route path="backup" element={
+            <ErrorBoundary variant="section" name="Backup e Segurança">
+              <BackupRestore />
+            </ErrorBoundary>
+          } />
+        </Route>
+      </Routes>
+    </HashRouter>
+  );
+};
+
 const App: React.FC = () => {
   return (
-    <ErrorBoundary>
+    <ErrorBoundary variant="global">
       <ToastProvider>
         <AuthProvider>
           <AppProvider>
-            <HashRouter>
-              <Routes>
-                {/* Auth Routes */}
-                <Route path="/login" element={<Login />} />
-                
-                {/* Public Transparency Portal Routes (No Auth Required) */}
-                <Route path="/transparencia" element={<PublicLayout />}>
-                  <Route index element={<TransparencyHome />} />
-                  <Route path="termo/:id" element={<TransparencyProject />} />
-                </Route>
-
-                {/* Private Admin Routes */}
-                <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
-                  <Route index element={<Dashboard />} />
-                  <Route path="analise-osc" element={<OscAnalytics />} />
-                  <Route path="auditoria-ia" element={<AiAudit />} />
-                  <Route path="dados-osc" element={<Settings />} />
-                  <Route path="movimentacao" element={<Transactions />} />
-                  <Route path="analise-glosa" element={<GlosaAnalysis />} />
-                  <Route path="relatorios" element={<AdvancedReports />} />
-                  <Route path="modelos" element={<ImportModels />} />
-                  <Route path="configuracoes" element={<AdminSettings />} />
-                  <Route path="backup" element={<BackupRestore />} />
-                </Route>
-              </Routes>
-            </HashRouter>
+            <AppContent />
           </AppProvider>
         </AuthProvider>
       </ToastProvider>

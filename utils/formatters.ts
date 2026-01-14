@@ -3,47 +3,60 @@ export const formatCurrency = (value: number): string => {
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-  }).format(value);
+  }).format(value || 0);
 };
 
+/**
+ * Arredonda um valor para exatamente 2 casas decimais de forma precisa.
+ * Usa EPSILON para garantir que arredondamentos de meio centavo (ex: 1.005) sejam consistentes.
+ */
+export const roundFinancial = (value: number | string | null | undefined): number => {
+  if (value === null || value === undefined || value === '') return 0;
+  const num = typeof value === 'number' ? value : parseFloat(String(value).replace(',', '.'));
+  if (isNaN(num)) return 0;
+  return Math.round((num + Number.EPSILON) * 100) / 100;
+};
+
+/**
+ * Converte uma entrada monetária (string formatada ou número) em um número válido para cálculos.
+ */
 export const parseCurrency = (value: any): number => {
-  if (value === null || value === undefined) return 0;
-  if (typeof value === 'number') return value;
+  if (value === null || value === undefined || value === '') return 0;
+  if (typeof value === 'number') return roundFinancial(value);
   
-  // Converte para string e remove espaços (incluindo non-breaking spaces do Excel)
-  let str = String(value).replace(/\u00A0/g, ' ').trim();
+  let str = String(value).replace(/[R$\s]/g, '').trim();
   if (!str) return 0;
 
-  // Remove símbolo de moeda e tudo que não for dígito, vírgula ou ponto
-  str = str.replace(/[R$\s]/g, '');
-
-  // Detecta o separador decimal
   const lastComma = str.lastIndexOf(',');
   const lastDot = str.lastIndexOf('.');
 
   if (lastComma > lastDot) {
-    // Formato BR: 1.234,56 -> 1234.56
     str = str.replace(/\./g, '').replace(',', '.');
-  } else if (lastDot > lastComma) {
-    // Formato US: 1,234.56 -> 1234.56
+  } else if (lastDot > lastComma && lastComma !== -1) {
     str = str.replace(/,/g, '');
+  } else if (lastComma !== -1 && lastDot === -1) {
+    str = str.replace(',', '.');
   }
 
   const parsed = parseFloat(str);
-  return isNaN(parsed) ? 0 : parsed;
+  return isNaN(parsed) ? 0 : roundFinancial(parsed);
+};
+
+export const safeSum = (values: (number | string | null | undefined)[]): number => {
+  if (!values || !Array.isArray(values)) return 0;
+  return roundFinancial(values.reduce<number>((acc, val) => acc + parseCurrency(val), 0));
 };
 
 export const formatDate = (dateString: string): string => {
   if (!dateString) return '';
   try {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString) && !/^\d{4}-\d{2}-\d{2}T/.test(dateString)) {
-       const attempt = new Date(dateString);
-       if (isNaN(attempt.getTime())) return dateString;
+    let normalized = dateString.trim();
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(normalized)) {
+      const [d, m, y] = normalized.split('/');
+      normalized = `${y}-${m}-${d}`;
     }
-
-    const date = new Date(dateString + 'T12:00:00');
+    const date = new Date(normalized + (normalized.includes('T') ? '' : 'T12:00:00'));
     if (isNaN(date.getTime())) return dateString;
-    
     return new Intl.DateTimeFormat('pt-BR').format(date);
   } catch (e) {
     return dateString;
@@ -52,8 +65,9 @@ export const formatDate = (dateString: string): string => {
 
 export const formatMonthYear = (mesAno: string): string => {
   if (!mesAno) return '';
-  const [year, month] = mesAno.split('-');
-  return `${month}/${year}`;
+  const parts = mesAno.split('-');
+  if (parts.length < 2) return mesAno;
+  return `${parts[1]}/${parts[0]}`;
 };
 
 export const validateCNPJ = (cnpj: string): boolean => {

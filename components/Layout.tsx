@@ -1,14 +1,23 @@
-import React, { useState } from 'react';
-import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom';
+
+import React, { useState, useCallback } from 'react';
+import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAppContext } from '../context/AppContext';
 import { CommandPalette } from './CommandPalette';
 import Breadcrumbs from './Breadcrumbs';
 import { 
-  LayoutDashboard, DollarSign, AlertOctagon, FileText, Database, LogOut, Menu, X, User, FileInput, BrainCircuit, Activity, Hexagon, Globe, ExternalLink, Settings, Sliders, Building2, Sun, Moon
+  LayoutDashboard, DollarSign, AlertOctagon, FileText, Database, LogOut, Menu, X, Hexagon, Settings, Sliders, Activity, BrainCircuit, Sun, Moon, LucideIcon
 } from 'lucide-react';
 
-const SidebarLink = ({ to, icon: Icon, label, onClick, end = false }: any) => (
+interface SidebarLinkProps {
+  to: string;
+  icon: LucideIcon;
+  label: string;
+  onClick?: () => void;
+  end?: boolean;
+}
+
+const SidebarLink: React.FC<SidebarLinkProps> = ({ to, icon: Icon, label, onClick, end = false }) => (
   <NavLink
     to={to}
     end={end}
@@ -28,9 +37,14 @@ const SidebarLink = ({ to, icon: Icon, label, onClick, end = false }: any) => (
 
 const Layout: React.FC = () => {
   const { logout } = useAuth();
-  const { currentOsc, systemSettings, theme, toggleTheme } = useAppContext();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { currentOsc, theme, toggleTheme } = useAppContext();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const navigate = useNavigate();
+
+  const handleLogout = useCallback((): void => {
+    logout();
+    navigate('/login');
+  }, [logout, navigate]);
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
@@ -78,10 +92,10 @@ const Layout: React.FC = () => {
 
         <div className="absolute bottom-0 w-full p-4 border-t dark:border-white/5 bg-slate-50 dark:bg-black/20">
            <div className="flex gap-2">
-             <button onClick={toggleTheme} className="flex-1 flex items-center justify-center h-10 rounded-lg bg-white dark:bg-white/5 border dark:border-white/10 text-slate-500">
+             <button onClick={toggleTheme} className="flex-1 flex items-center justify-center h-10 rounded-lg bg-white dark:bg-white/5 border dark:border-white/10 text-slate-500 transition-colors">
                 {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
              </button>
-             <button onClick={() => { logout(); navigate('/login'); }} className="flex-[2] flex items-center justify-center gap-2 text-rose-500 font-bold text-sm h-10 bg-white dark:bg-white/5 border dark:border-white/10 rounded-lg">
+             <button onClick={handleLogout} className="flex-[2] flex items-center justify-center gap-2 text-rose-500 font-bold text-sm h-10 bg-white dark:bg-white/5 border dark:border-white/10 rounded-lg transition-all hover:bg-rose-50 dark:hover:bg-rose-500/10">
                <LogOut size={16} /> Sair
              </button>
            </div>
